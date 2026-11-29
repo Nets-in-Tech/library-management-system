@@ -4,6 +4,8 @@ import HomePage from './pages/HomePage';
 import BookDetail from './pages/BookDetail';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import ProfilePage from './pages/ProfilePage';
+import ProtectedRoute from './components/ProtectedRoute';
 import { ReadingListProvider, useReadingList } from './context/ReadingListContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
@@ -49,14 +51,24 @@ function Header() {
             {/* Auth Navigation Links / User Profile */}
             {isAuthenticated ? (
               <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
-                <div className="hidden sm:flex flex-col text-right">
+                <Link
+                  to="/profile"
+                  className="hidden sm:flex flex-col text-right hover:opacity-80 transition-opacity"
+                  title="View your profile"
+                >
                   <span className="text-xs font-semibold text-slate-800 leading-tight">
                     {user?.name || user?.email}
                   </span>
                   <span className="text-[10px] font-bold text-sky-600 uppercase tracking-wider">
                     {user?.role || 'PATRON'}
                   </span>
-                </div>
+                </Link>
+                <Link
+                  to="/profile"
+                  className="text-xs font-semibold px-2.5 py-1 rounded-md text-slate-700 hover:bg-slate-100 border border-slate-200 transition-colors"
+                >
+                  Profile
+                </Link>
                 <button
                   type="button"
                   onClick={logout}
@@ -184,13 +196,31 @@ export default function App() {
         <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased">
           <Header />
 
-          {/* Main Routed Content Area */}
+          {/* Main Routed Content Area with Protected Routes */}
           <main className="flex-1 pb-16">
             <Routes>
+              {/* Public Routes */}
               <Route path="/" element={<HomePage />} />
-              <Route path="/books/:id" element={<BookDetail />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+
+              {/* Protected Routes (require authenticated session with JWT) */}
+              <Route
+                path="/books/:id"
+                element={
+                  <ProtectedRoute>
+                    <BookDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedRoute>
+                    <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
             </Routes>
           </main>
 
