@@ -24,17 +24,31 @@ export default function App() {
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<HomePage />} />
-              <Route path="/spaces" element={<SpaceBookingPage />} />
-              <Route path="/book-space" element={<SpaceBookingPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
 
-              {/* Protected Routes (Require authenticated session) */}
+              {/* Protected Routes (Require authenticated session for borrow requests and bookings) */}
               <Route
                 path="/books/:id"
                 element={
                   <ProtectedRoute>
                     <BookDetail />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/spaces"
+                element={
+                  <ProtectedRoute>
+                    <SpaceBookingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/book-space"
+                element={
+                  <ProtectedRoute>
+                    <SpaceBookingPage />
                   </ProtectedRoute>
                 }
               />
