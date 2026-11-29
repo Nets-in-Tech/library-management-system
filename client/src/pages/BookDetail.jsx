@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useReadingList } from '../context/ReadingListContext';
 
 export default function BookDetail() {
   const { id } = useParams();
@@ -7,6 +8,8 @@ export default function BookDetail() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reserveSuccess, setReserveSuccess] = useState(false);
+
+  const { isInReadingList, addBook, removeBook } = useReadingList();
 
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -90,6 +93,7 @@ export default function BookDetail() {
   const genreName = book.genre?.name || 'General';
   const totalCopies = book.totalCopies ?? 1;
   const reviews = book.reviews || [];
+  const isSaved = isInReadingList(book.id);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
@@ -123,7 +127,7 @@ export default function BookDetail() {
               </div>
             </div>
 
-            {/* Inventory Status & Hold Action */}
+            {/* Inventory Status & Hold / Reading List Action */}
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
@@ -137,19 +141,35 @@ export default function BookDetail() {
               <p className="text-xs text-slate-500 leading-relaxed mb-4">
                 Copies are available on shelf for checkout. Patrons can place holds with their library card.
               </p>
-              {reserveSuccess ? (
-                <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-center">
-                  ✓ Hold request submitted! Visit the circulation desk.
-                </div>
-              ) : (
+
+              <div className="flex flex-col gap-2">
+                {reserveSuccess ? (
+                  <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-center">
+                    ✓ Hold request submitted! Visit the circulation desk.
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="w-full py-2.5 px-4 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm cursor-pointer"
+                    onClick={() => setReserveSuccess(true)}
+                  >
+                    Request / Hold Book
+                  </button>
+                )}
+
+                {/* Reading List Action Button */}
                 <button
                   type="button"
-                  className="w-full py-2.5 px-4 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm cursor-pointer"
-                  onClick={() => setReserveSuccess(true)}
+                  className={`w-full py-2.5 px-4 text-xs font-semibold rounded-lg transition-colors border cursor-pointer ${
+                    isSaved
+                      ? 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                  onClick={() => (isSaved ? removeBook(book.id) : addBook(book))}
                 >
-                  Request / Hold Book
+                  {isSaved ? '✓ Saved in Reading List' : '＋ Add to Reading List'}
                 </button>
-              )}
+              </div>
             </div>
           </div>
 
