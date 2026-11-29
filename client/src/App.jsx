@@ -2,10 +2,14 @@ import React, { useState } from 'react';
 import { Routes, Route, Link } from 'react-router-dom';
 import HomePage from './pages/HomePage';
 import BookDetail from './pages/BookDetail';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
 import { ReadingListProvider, useReadingList } from './context/ReadingListContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 
 function Header() {
   const { readingList, clearList, removeBook } = useReadingList();
+  const { user, isAuthenticated, logout } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -24,11 +28,12 @@ function Header() {
             </div>
           </Link>
 
-          <nav className="flex items-center gap-4">
-            <Link to="/" className="text-sm font-semibold text-sky-700 hover:text-sky-800 transition-colors">
+          <nav className="flex items-center gap-3 sm:gap-4">
+            <Link to="/" className="text-sm font-semibold text-slate-600 hover:text-sky-700 transition-colors">
               Catalog
             </Link>
 
+            {/* Reading List Drawer Toggle */}
             <button
               type="button"
               onClick={() => setIsOpen(true)}
@@ -40,6 +45,43 @@ function Header() {
                 {readingList.length}
               </span>
             </button>
+
+            {/* Auth Navigation Links / User Profile */}
+            {isAuthenticated ? (
+              <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
+                <div className="hidden sm:flex flex-col text-right">
+                  <span className="text-xs font-semibold text-slate-800 leading-tight">
+                    {user?.name || user?.email}
+                  </span>
+                  <span className="text-[10px] font-bold text-sky-600 uppercase tracking-wider">
+                    {user?.role || 'PATRON'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="text-xs font-semibold px-2.5 py-1 rounded-md text-slate-600 hover:text-red-600 hover:bg-red-50 border border-slate-200 transition-colors cursor-pointer"
+                  title="Sign out"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
+                <Link
+                  to="/login"
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg text-slate-700 hover:bg-slate-100 transition-colors"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-xs"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
           </nav>
         </div>
       </header>
@@ -137,25 +179,29 @@ function Header() {
 
 export default function App() {
   return (
-    <ReadingListProvider>
-      <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased">
-        <Header />
+    <AuthProvider>
+      <ReadingListProvider>
+        <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans antialiased">
+          <Header />
 
-        {/* Main Routed Content Area */}
-        <main className="flex-1 pb-16">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/books/:id" element={<BookDetail />} />
-          </Routes>
-        </main>
+          {/* Main Routed Content Area */}
+          <main className="flex-1 pb-16">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/books/:id" element={<BookDetail />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+            </Routes>
+          </main>
 
-        {/* Site Footer */}
-        <footer className="bg-white border-t border-slate-200 py-6 mt-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs sm:text-sm text-slate-500">
-            © {new Date().getFullYear()} Athenaeum Library Management System. Designed for readers & researchers.
-          </div>
-        </footer>
-      </div>
-    </ReadingListProvider>
+          {/* Site Footer */}
+          <footer className="bg-white border-t border-slate-200 py-6 mt-auto">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-xs sm:text-sm text-slate-500">
+              © {new Date().getFullYear()} Athenaeum Library Management System. Designed for readers & researchers.
+            </div>
+          </footer>
+        </div>
+      </ReadingListProvider>
+    </AuthProvider>
   );
 }
