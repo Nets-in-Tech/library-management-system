@@ -2,14 +2,21 @@
   "name": "library-management-system",
   "version": "1.0.0",
   "private": true,
-  "description": "Library Management System - Data Layer with Prisma ORM and PostgreSQL",
+  "description": "Library Management System - Full-stack NestJS, Prisma, PostgreSQL, and React Vite app",
   "scripts": {
-    "start": "npm run --prefix api start",
-    "start:dev": "npm run --prefix api start:dev",
-    "build": "npm run --prefix api build",
+    "dev": "concurrently -n \"API,CLIENT\" -c \"blue.bold,cyan.bold\" \"npm run start:api\" \"npm run start:client\"",
+    "start": "concurrently -n \"API,CLIENT\" -c \"blue.bold,cyan.bold\" \"npm run start:api\" \"npm run start:client\"",
+    "start:api": "npm run --prefix api start:dev",
+    "start:client": "npm run --prefix client dev",
+    "build": "npm run build:api && npm run build:client",
+    "build:api": "npm run --prefix api build",
+    "build:client": "npm run --prefix client build",
     "prisma:generate": "npm run --prefix api prisma:generate",
     "prisma:migrate": "npm run --prefix api prisma:migrate",
     "prisma:deploy": "npm run --prefix api prisma:deploy",
     "prisma:seed": "npm run --prefix api prisma:seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
   }
 }
