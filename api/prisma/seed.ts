@@ -343,10 +343,64 @@ async function main() {
     }
   }
 
+  console.log(`\n🏢 Seeding Study Spaces...`);
+  const spacesData = [
+    {
+      name: 'Silent Study Carrel A (1st Floor)',
+      capacity: 1,
+      type: 'Individual Silent',
+      location: '1st Floor - West Wing',
+      description: 'Power outlets, task lamp, ergonomic chair',
+    },
+    {
+      name: 'Collaborative Study Pod 2 (2nd Floor)',
+      capacity: 4,
+      type: 'Group Discussion',
+      location: '2nd Floor - North Atrium',
+      description: 'Whiteboard, display monitor, HDMI & USB-C',
+    },
+    {
+      name: 'Group Project Room B (2nd Floor)',
+      capacity: 8,
+      type: 'Team Collaboration',
+      location: '2nd Floor - Room 204',
+      description: 'Dual monitors, video conferencing, whiteboard',
+    },
+    {
+      name: 'Digital Media & Podcast Lab (3rd Floor)',
+      capacity: 3,
+      type: 'Multimedia Studio',
+      location: '3rd Floor - Media Suite',
+      description: 'Acoustic panelling, Shure microphones, iMac M3',
+    },
+    {
+      name: 'Research Seminar Room (3rd Floor)',
+      capacity: 14,
+      type: 'Academic Workshop',
+      location: '3rd Floor - Room 310',
+      description: 'Ceiling projector, motorized screen, podium',
+    },
+  ];
+
+  for (const spaceData of spacesData) {
+    const space = await prisma.space.upsert({
+      where: { name: spaceData.name },
+      update: {
+        capacity: spaceData.capacity,
+        type: spaceData.type,
+        location: spaceData.location,
+        description: spaceData.description,
+      },
+      create: spaceData,
+    });
+    console.log(`  ✓ Space ready: "${space.name}" (cap: ${space.capacity})`);
+  }
+
   console.log(`\n🎉 Seed finished successfully!`);
   console.log(`   - Genres created: ${Object.keys(genres).length}`);
   console.log(`   - Books created: ${seededBooks.length}`);
   console.log(`   - Users created: ${Object.keys(users).length}`);
+  console.log(`   - Spaces created: ${spacesData.length}`);
 }
 
 main()

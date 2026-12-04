@@ -6,6 +6,8 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ProfilePage from './pages/ProfilePage';
 import SpaceBookingPage from './pages/SpaceBookingPage';
+import AdminBorrowRequestsPage from './pages/AdminBorrowRequestsPage';
+import AdminBookingsPage from './pages/AdminBookingsPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
 import { ReadingListProvider } from './context/ReadingListContext';
@@ -57,6 +59,24 @@ export default function App() {
                 element={
                   <ProtectedRoute>
                     <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Admin / Librarian Protected Routes */}
+              <Route
+                path="/admin/borrow-requests"
+                element={
+                  <ProtectedRoute requiredRole="LIBRARIAN">
+                    <AdminBorrowRequestsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/bookings"
+                element={
+                  <ProtectedRoute requiredRole="LIBRARIAN">
+                    <AdminBookingsPage />
                   </ProtectedRoute>
                 }
               />

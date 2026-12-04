@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useReadingList } from '../context/ReadingListContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -7,10 +7,56 @@ export default function Navbar() {
   const { readingList, clearList, removeBook } = useReadingList();
   const auth = useAuth ? useAuth() : null;
   const user = auth?.user;
+  const token = auth?.token;
   const isAuthenticated = auth?.isAuthenticated;
   const logout = auth?.logout;
 
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
+  const [submittingBorrow, setSubmittingBorrow] = useState(false);
+  const [borrowFeedback, setBorrowFeedback] = useState(null);
+  const [borrowError, setBorrowError] = useState(null);
+
+  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+  const handleBorrowReadingList = async () => {
+    if (!isAuthenticated) {
+      setIsOpen(false);
+      navigate('/login');
+      return;
+    }
+
+    setSubmittingBorrow(true);
+    setBorrowError(null);
+    setBorrowFeedback(null);
+
+    try {
+      const response = await fetch(`${apiUrl}/borrow-requests`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          bookIds: readingList.map((book) => book.id),
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'Could not submit borrow requests.');
+      }
+
+      clearList();
+      setBorrowFeedback(
+        `Submitted borrow request for ${data.count || readingList.length} book(s)!`
+      );
+    } catch (err) {
+      setBorrowError(err.message || 'Error submitting borrow request.');
+    } finally {
+      setSubmittingBorrow(false);
+    }
+  };
 
   return (
     <>
@@ -39,10 +85,31 @@ export default function Navbar() {
               Book a Space
             </Link>
 
+            {isAuthenticated && user?.role === 'LIBRARIAN' && (
+              <div className="hidden md:flex items-center gap-3 pl-2 border-l border-slate-200">
+                <Link
+                  to="/admin/borrow-requests"
+                  className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md hover:bg-amber-100 transition-colors"
+                >
+                  Admin: Borrows
+                </Link>
+                <Link
+                  to="/admin/bookings"
+                  className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md hover:bg-amber-100 transition-colors"
+                >
+                  Admin: Bookings
+                </Link>
+              </div>
+            )}
+
             {/* Reading List Badge with Count from ReadingListContext */}
             <button
               type="button"
-              onClick={() => setIsOpen(true)}
+              onClick={() => {
+                setBorrowFeedback(null);
+                setBorrowError(null);
+                setIsOpen(true);
+              }}
               className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer"
               aria-label={`Reading list with ${readingList.length} items`}
             >
@@ -128,6 +195,17 @@ export default function Navbar() {
               </div>
 
               <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                {borrowFeedback && (
+                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
+                    ✓ {borrowFeedback}
+                  </div>
+                )}
+                {borrowError && (
+                  <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium" role="alert">
+                    {borrowError}
+                  </div>
+                )}
+
                 {readingList.length === 0 ? (
                   <div className="text-center py-12 text-slate-400">
                     <div className="text-4xl mb-3">📖</div>
@@ -168,21 +246,36 @@ export default function Navbar() {
               </div>
 
               {readingList.length > 0 && (
-                <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-between items-center">
+                <div className="p-4 border-t border-slate-200 bg-slate-50 space-y-3">
                   <button
                     type="button"
-                    onClick={clearList}
-                    className="text-xs font-semibold text-slate-500 hover:text-red-600 transition-colors cursor-pointer"
+                    disabled={submittingBorrow}
+                    onClick={handleBorrowReadingList}
+                    className="w-full py-2.5 px-4 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer shadow-sm"
                   >
-                    Clear All
+                    {submittingBorrow
+                      ? 'Submitting Request...'
+                      : isAuthenticated
+                        ? `Request Borrow for All (${readingList.length})`
+                        : 'Sign In to Submit Borrow Request'}
                   </button>
-                  <Link
-                    to="/"
-                    onClick={() => setIsOpen(false)}
-                    className="text-xs font-semibold text-sky-700 hover:text-sky-800"
-                  >
-                    Continue Browsing →
-                  </Link>
+
+                  <div className="flex justify-between items-center">
+                    <button
+                      type="button"
+                      onClick={clearList}
+                      className="text-xs font-semibold text-slate-500 hover:text-red-600 transition-colors cursor-pointer"
+                    >
+                      Clear All
+                    </button>
+                    <Link
+                      to="/"
+                      onClick={() => setIsOpen(false)}
+                      className="text-xs font-semibold text-sky-700 hover:text-sky-800"
+                    >
+                      Continue Browsing →
+                    </Link>
+                  </div>
                 </div>
               )}
             </div>

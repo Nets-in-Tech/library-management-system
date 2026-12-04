@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useReadingList } from '../context/ReadingListContext';
+import { useAuth } from '../context/AuthContext';
 
 export default function BookDetail() {
   const { id } = useParams();
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [requestLoading, setRequestLoading] = useState(false);
   const [reserveSuccess, setReserveSuccess] = useState(false);
+  const [reserveError, setReserveError] = useState(null);
 
   const { isInReadingList, addBook, removeBook } = useReadingList();
+  const { token } = useAuth();
 
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -50,6 +54,34 @@ export default function BookDetail() {
       isCancelled = true;
     };
   }, [id, apiUrl]);
+
+  const handleBorrowRequest = async () => {
+    if (!book) return;
+    setRequestLoading(true);
+    setReserveError(null);
+
+    try {
+      const response = await fetch(`${apiUrl}/borrow-requests`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ bookId: book.id }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || 'Could not submit borrow request.');
+      }
+
+      setReserveSuccess(true);
+    } catch (err) {
+      setReserveError(err.message || 'Error submitting borrow request.');
+    } finally {
+      setRequestLoading(false);
+    }
+  };
 
   // Loading Skeleton State
   if (loading) {
@@ -127,7 +159,7 @@ export default function BookDetail() {
               </div>
             </div>
 
-            {/* Inventory Status & Hold / Reading List Action */}
+            {/* Inventory Status & Borrow / Reading List Action */}
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
               <div className="flex items-center justify-between mb-3">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
@@ -139,21 +171,28 @@ export default function BookDetail() {
                 </span>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed mb-4">
-                Copies are available on shelf for checkout. Patrons can place holds with their library card.
+                Copies are available on shelf for checkout. Patrons can submit a borrow request for librarian approval.
               </p>
+
+              {reserveError && (
+                <div className="mb-3 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5" role="alert">
+                  {reserveError}
+                </div>
+              )}
 
               <div className="flex flex-col gap-2">
                 {reserveSuccess ? (
                   <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5 text-center">
-                    ✓ Hold request submitted! Visit the circulation desk.
+                    ✓ Borrow request submitted! Check your profile for approval status.
                   </div>
                 ) : (
                   <button
                     type="button"
-                    className="w-full py-2.5 px-4 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 transition-colors shadow-sm cursor-pointer"
-                    onClick={() => setReserveSuccess(true)}
+                    disabled={requestLoading}
+                    className="w-full py-2.5 px-4 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800 disabled:opacity-50 transition-colors shadow-sm cursor-pointer"
+                    onClick={handleBorrowRequest}
                   >
-                    Request / Hold Book
+                    {requestLoading ? 'Submitting Request...' : 'Request / Borrow Book'}
                   </button>
                 )}
 
