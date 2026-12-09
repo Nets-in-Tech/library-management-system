@@ -1,5 +1,13 @@
-import React, { createContext, useContext, useReducer, useEffect, useRef } from 'react';
-import { useAuth } from './AuthContext';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from 'react';
+import { AuthContext } from './AuthContext';
 
 export const ReadingListContext = createContext();
 
@@ -13,7 +21,6 @@ export function readingListReducer(state, action) {
       if (!bookToAdd) return state;
 
       const bookId = bookToAdd.id ?? action.id;
-      // Prevent duplicate additions
       const alreadyExists = state.some((item) => (item.id ?? item) === bookId);
       if (alreadyExists) {
         return state;
@@ -48,8 +55,11 @@ export function readingListReducer(state, action) {
   }
 }
 
-// Helper to restore initial state from localStorage
 function getInitialState() {
+  if (typeof window === 'undefined') {
+    return [];
+  }
+
   try {
     const stored =
       localStorage.getItem(STORAGE_KEY) ||
@@ -63,13 +73,8 @@ function getInitialState() {
 }
 
 export function ReadingListProvider({ children }) {
-  // Safe extraction of auth context if wrapped in AuthProvider
-  let auth = null;
-  try {
-    auth = useAuth();
-  } catch {
-    auth = null;
-  }
+  const auth = useContext(AuthContext);
+  const currentUserId = auth?.user?.id ?? null;
 
   const [readingList, dispatch] = useReducer(
     readingListReducer,
@@ -77,19 +82,15 @@ export function ReadingListProvider({ children }) {
     getInitialState
   );
 
-  const prevUserIdRef = useRef(null);
+  const prevUserIdRef = useRef(currentUserId);
 
-  // Stretch Task: Merge guest's localStorage reading list into their account on login
+  // Merge guest's localStorage reading list into account on login, and reset active list on logout
   useEffect(() => {
-    const currentUser = auth?.user;
-    const currentUserId = currentUser?.id;
     const prevUserId = prevUserIdRef.current;
 
-    // Detect user login transition (from no user to logged-in user)
     if (currentUserId && currentUserId !== prevUserId) {
       const userStorageKey = `reading_list_user_${currentUserId}`;
 
-      // 1. Retrieve the guest's reading list accumulated prior to login
       let guestList = [];
       try {
         const storedGuest =
@@ -100,7 +101,6 @@ export function ReadingListProvider({ children }) {
         guestList = [];
       }
 
-      // 2. Retrieve any previously stored reading list for this user account
       let accountList = [];
       try {
         const storedAccount = localStorage.getItem(userStorageKey);
@@ -109,14 +109,11 @@ export function ReadingListProvider({ children }) {
         accountList = [];
       }
 
-      // 3. Merge both lists with deduplication by book ID
       const mergedMap = new Map();
-      // First add account list
       accountList.forEach((item) => {
         const id = item.id ?? item;
         mergedMap.set(id, item);
       });
-      // Then merge guest list
       guestList.forEach((item) => {
         const id = item.id ?? item;
         if (!mergedMap.has(id)) {
@@ -126,90 +123,106 @@ export function ReadingListProvider({ children }) {
 
       const mergedList = Array.from(mergedMap.values());
 
-      // 4. Save merged list to account storage and active storage
       try {
         localStorage.setItem(userStorageKey, JSON.stringify(mergedList));
         localStorage.setItem(STORAGE_KEY, JSON.stringify(mergedList));
-        // Clear guest-only storage now that it has been merged
         localStorage.removeItem(GUEST_STORAGE_KEY);
       } catch (err) {
         console.warn('Could not persist merged reading list:', err);
       }
 
-      // 5. Update state with merged list
       dispatch({ type: 'SET_LIST', payload: mergedList });
+    } else if (!currentUserId && prevUserId) {
+      // Clear active reading list on logout so previous user's items do not leak into guest storage
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(GUEST_STORAGE_KEY);
+      } catch (err) {
+        console.warn('Could not clear reading list on logout:', err);
+      }
+      dispatch({ type: 'CLEAR_LIST' });
     }
 
-    // Update ref tracker
     prevUserIdRef.current = currentUserId;
-  }, [auth?.user?.id]);
+  }, [currentUserId]);
 
-  // Persist reading list state on every change
+  // Persist reading list state to localStorage on every change
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(readingList));
 
-      // If user is logged in, also update their account-specific list
-      if (auth?.user?.id) {
+      if (currentUserId) {
         localStorage.setItem(
-          `reading_list_user_${auth.user.id}`,
+          `reading_list_user_${currentUserId}`,
           JSON.stringify(readingList)
         );
       } else {
-        // If guest, track in guest storage
         localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(readingList));
       }
     } catch (error) {
       console.warn('Could not persist reading list to localStorage:', error);
     }
-  }, [readingList, auth?.user?.id]);
+  }, [readingList, currentUserId]);
 
-  // Helper actions
-  const addBook = (book) => {
+  const addBook = useCallback((book) => {
     dispatch({ type: 'ADD_BOOK', payload: book });
-  };
+  }, []);
 
-  const removeBook = (id) => {
+  const removeBook = useCallback((id) => {
     dispatch({ type: 'REMOVE_BOOK', payload: id });
-  };
+  }, []);
 
-  const clearList = () => {
+  const clearList = useCallback(() => {
     dispatch({ type: 'CLEAR_LIST' });
-  };
+  }, []);
 
-  const isInReadingList = (id) => {
-    return readingList.some((book) => (book.id ?? book) === id);
-  };
+  const isInReadingList = useCallback(
+    (id) => readingList.some((book) => (book.id ?? book) === id),
+    [readingList]
+  );
 
-  // Explicit merge function callable upon login event
-  const mergeOnLogin = (targetUser) => {
-    const user = targetUser || auth?.user;
-    if (!user || !user.id) return;
+  const mergeOnLogin = useCallback(
+    (targetUser) => {
+      const user = targetUser || auth?.user;
+      if (!user || !user.id) return;
 
-    const userStorageKey = `reading_list_user_${user.id}`;
-    let accountItems = [];
-    try {
-      const stored = localStorage.getItem(userStorageKey);
-      accountItems = stored ? JSON.parse(stored) : [];
-    } catch {
-      accountItems = [];
-    }
+      const userStorageKey = `reading_list_user_${user.id}`;
+      let accountItems = [];
+      try {
+        const stored = localStorage.getItem(userStorageKey);
+        accountItems = stored ? JSON.parse(stored) : [];
+      } catch {
+        accountItems = [];
+      }
 
-    dispatch({ type: 'MERGE_LIST', payload: accountItems });
-  };
+      dispatch({ type: 'MERGE_LIST', payload: accountItems });
+    },
+    [auth?.user]
+  );
+
+  const value = useMemo(
+    () => ({
+      readingList,
+      count: readingList.length,
+      dispatch,
+      addBook,
+      removeBook,
+      clearList,
+      isInReadingList,
+      mergeOnLogin,
+    }),
+    [
+      readingList,
+      addBook,
+      removeBook,
+      clearList,
+      isInReadingList,
+      mergeOnLogin,
+    ]
+  );
 
   return (
-    <ReadingListContext.Provider
-      value={{
-        readingList,
-        dispatch,
-        addBook,
-        removeBook,
-        clearList,
-        isInReadingList,
-        mergeOnLogin,
-      }}
-    >
+    <ReadingListContext.Provider value={value}>
       {children}
     </ReadingListContext.Provider>
   );
